@@ -1,0 +1,17 @@
+# Keil MDK / ARM 编译产物（可重新生成，不入库）
+*.o
+*.d
+*.crf
+*.axf
+*.hex
+*.map
+*.lnp
+*.htm
+*.dep
+*.lst
+*.lib
+*.iex
+*.i
+
+# Keil 用户界面/机器相关文件（带用户名，换机器无用）
+*.uvguix.*
