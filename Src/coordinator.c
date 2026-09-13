@@ -32,6 +32,31 @@ static const float PLACE_POSE[6]     = {0.10, 0.20, 0.30, 3.14, 0.00, 0.00};
 static const char *FINGER_NAMES[6] = {"PINKY", "RING", "MIDDLE", "INDEX", "THUMB", "ROT"};
 
 /* ================================================================
+ * 坐标移动（M 指令）参数
+ *
+ * MOVE_RX/RY/RZ — 末端默认姿态，单位 弧度
+ *   仅在 M 命令没带姿态时使用；带姿态时（M x y z rx ry rz）以命令里的为准，
+ *   单位同样是弧度。
+ *
+ *   当前值是 2026-09-13 实测的「手掌水平于桌面」姿态：
+ *   人用示教器把臂拖到该位姿，读出示教器的 rx ry rz 抄下来的。
+ *   ⚠ ry 是**负**的 —— 原先猜的 +1.5708 符号反了，法兰朝反方向掰，
+ *     手正好甩进臂身，这就是当初「M 打到自己」的原因。
+ *   灵巧手在法兰上的安装角未知，这个姿态推不出来，只能实测。
+ *   注：实测值只抄到一位小数（±0.05 rad ≈ ±3°），需要更准时重新读数替换。
+ *
+ * MOVE_SPEED    — 速度百分比 0~100
+ * MOVE_ZMIN_MM  — z 下限，单位 mm。低于此值拒绝执行。
+ *                 原为 300，按「手掌下垂 200mm、法兰 300 保证离台面 100mm」估的；
+ *                 实测工作位姿 z=90 且手掌水平、手不下垂，该前提不成立，降到 50。
+ * ================================================================ */
+#define MOVE_RX        0.0f
+#define MOVE_RY       -1.5f
+#define MOVE_RZ        1.2f
+#define MOVE_SPEED     50.0f
+#define MOVE_ZMIN_MM   50.0f
+
+/* ================================================================
  * Coord_Init — 上电初始化
  *   1. 设置末端 24V 供电 → RH56 手得电
  *   2. 等供电稳定
@@ -85,6 +110,73 @@ void Coord_Execute(PC_CmdType cmd)
             Hand_SetAngle((uint8_t)PC_FingerIdx, PC_FingerAngle);
             break;
         }
+        case PC_CMD_MOVE:
+        {
+            /* 坐标移动：PC 发 mm，movel 要 m，除 1000 换算 */
+            char msg[64];
+
+            if (PC_MoveZ < MOVE_ZMIN_MM)
+            {
+                snprintf(msg, sizeof(msg), "Reject: z=%d < zmin=%d\r\n",
+                         (int)PC_MoveZ, (int)MOVE_ZMIN_MM);
+                PC_SendString(msg);
+                break;
+            }
+
+            /* 姿态：命令里带了就用命令的，否则用默认宏。单位都是弧度 */
+            float rx = PC_MoveHasRPY ? PC_MoveRX : MOVE_RX;
+            float ry = PC_MoveHasRPY ? PC_MoveRY : MOVE_RY;
+            float rz = PC_MoveHasRPY ? PC_MoveRZ : MOVE_RZ;
+
+            float pose[6] = { PC_MoveX / 1000.0f, PC_MoveY / 1000.0f,
+                              PC_MoveZ / 1000.0f,
+                              rx, ry, rz };
+
+            snprintf(msg, sizeof(msg), "Move -> x=%d y=%d z=%d\r\n",
+                     (int)PC_MoveX, (int)PC_MoveY, (int)PC_MoveZ);
+            PC_SendString(msg);
+
+            /* 姿态按 毫弧度 回显（弧度数值小，取整会丢光精度） */
+            snprintf(msg, sizeof(msg), "  rpy=%d %d %d mrad\r\n",
+                     (int)(rx * 1000.0f), (int)(ry * 1000.0f), (int)(rz * 1000.0f));
+            PC_SendString(msg);
+
+            Arm_MoveL(pose, MOVE_SPEED, 0, 0);
+
+            /* 等臂到位。movel 是异步的：控制器立刻回 ACK，但臂还在运动。
+               同一行若还有后续指令（如 "M 300 0 350; N"），必须先等，
+               否则手会在臂还没到位时就做手势。时长按实测调整。 */
+            HAL_Delay(DELAY_ARM_MOVE);
+            break;
+        }
+        case PC_CMD_JOINT:
+        {
+            /* 关节移动：直接给六个关节角，不做逆解。
+               PC 侧单位是度，Arm_MoveJ 收的也是度，不用换算。
+               用途：脱离零位奇异区（如 J 0 0 90 0 90 0），
+                     或作为自算逆解后的发送出口 */
+            char msg[80];
+            snprintf(msg, sizeof(msg), "Joint -> %d %d %d %d %d %d deg\r\n",
+                     (int)PC_Joints[0], (int)PC_Joints[1], (int)PC_Joints[2],
+                     (int)PC_Joints[3], (int)PC_Joints[4], (int)PC_Joints[5]);
+            PC_SendString(msg);
+
+            Arm_MoveJ(PC_Joints, MOVE_SPEED, 0, 0);
+            HAL_Delay(DELAY_ARM_MOVE);
+            break;
+        }
+        case PC_CMD_PINCH:
+            PC_SendString("Pinch\r\n");
+            Hand_Pinch();
+            break;
+        case PC_CMD_PEACE:
+            PC_SendString("Peace\r\n");
+            Hand_Peace();
+            break;
+        case PC_CMD_HALF:
+            PC_SendString("Half\r\n");
+            Hand_HalfGrip();
+            break;
         default:                                break;
     }
 }

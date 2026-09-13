@@ -46,6 +46,9 @@ void Hand_SetSpeed(uint16_t speed);
 void Hand_SetForce(uint16_t force);
 void Hand_Open(void);
 void Hand_Close(void);
+void Hand_Pinch(void);      // 拇指与食指捏合
+void Hand_Peace(void);      // 食指与中指比耶
+void Hand_HalfGrip(void);   // 五指全部半握
 void Hand_ClearError(void);
 void Hand_SaveParams(void);
 
