@@ -237,3 +237,11 @@ J 0 0 90 0 90 0; M -150 -485 90; N
 
 - 睿尔曼机械臂 JSON 协议：[运动指令集](https://develop.realman-robotics.com/en/robot4th/json/motionConfig/) · [状态查询指令集](https://develop.realman-robotics.com/robot/json/armState/)
 - Inspire RH56 系列灵巧手手册 V1.09（寄存器映射、力控与力反馈）
+
+---
+
+## 许可证
+
+本项目中自行编写的代码（`Src/`、`Inc/`、`README.md` 等）采用 [MIT 许可证](LICENSE)，可自由使用、修改和再发布，只需保留版权声明。
+
+`Drivers/` 目录下的 STM32 HAL 与 CMSIS 文件来自 ST 官方，遵循各自目录中自带的 `LICENSE.txt`（BSD-3-Clause），不受上述 MIT 许可证覆盖。
